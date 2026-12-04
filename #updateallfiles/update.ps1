@@ -121,12 +121,12 @@ foreach ($item in $remoteFiles) {
 
     $localFilePath = Join-Path $targetDir ($item.Path -replace '/', '\')
     
-    if (Test-Path $localFilePath) {
-        $localItem = Get-Item -Path $localFilePath
+    if (Test-Path -LiteralPath $localFilePath -PathType Leaf) {
+        $localItem = Get-Item -LiteralPath $localFilePath -Force -ErrorAction SilentlyContinue
         # Cek ukuran terlebih dahulu untuk efisiensi kecepatan
-        if ($localItem.Length -eq $item.Size) {
+        if ($null -ne $localItem -and $localItem.Length -eq $item.Size) {
             # Jika ukuran sama, verifikasi hash MD5
-            $localHash = (Get-FileHash -Path $localFilePath -Algorithm MD5).Hash
+            $localHash = (Get-FileHash -LiteralPath $localFilePath -Algorithm MD5 -ErrorAction SilentlyContinue).Hash
             if ($localHash -eq $item.Hash) {
                 $alreadyUpToDate++
                 continue
@@ -239,12 +239,12 @@ $workerScript = {
                 $wc = New-Object System.Net.WebClient
                 $wc.DownloadFile($rawUrl, $tempFile)
 
-                $downloadedSize = (Get-Item $tempFile).Length
+                $downloadedSize = (Get-Item -LiteralPath $tempFile -Force).Length
                 if ($downloadedSize -eq $it.Size) {
-                    if (Test-Path $localFilePath) {
-                        Remove-Item $localFilePath -Force
+                    if (Test-Path -LiteralPath $localFilePath) {
+                        Remove-Item -LiteralPath $localFilePath -Force
                     }
-                    Move-Item -Path $tempFile -Destination $localFilePath -Force
+                    Move-Item -LiteralPath $tempFile -Destination $localFilePath -Force
                     $downloadSuccess = $true
 
                     # Hitung progres thread-safe
@@ -260,10 +260,10 @@ $workerScript = {
                     $logs.Enqueue("[$cur/$($s.Total) OK] ($fileSizeStr) $($it.Path)")
                 } elseif ($downloadedSize -gt 0) {
                     # Jika ukuran berbeda (misal text file CRLF vs LF di GitHub), tetap simpan file hasil unduhan
-                    if (Test-Path $localFilePath) {
-                        Remove-Item $localFilePath -Force
+                    if (Test-Path -LiteralPath $localFilePath) {
+                        Remove-Item -LiteralPath $localFilePath -Force
                     }
-                    Move-Item -Path $tempFile -Destination $localFilePath -Force
+                    Move-Item -LiteralPath $tempFile -Destination $localFilePath -Force
                     $downloadSuccess = $true
 
                     $cur = 0
